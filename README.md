@@ -73,8 +73,8 @@ Copy the Agouti Linux ISO directly onto your Ventoy drive - no extraction needed
 Agouti Linux is built on the foundation of dedicated open-source maintainers. Big thanks to:
 
 - The **Porteus** team - for the fast, modular foundation that makes Agouti Linux possible.
-- Ivan ([ivan-hc](https://github.com/ivan-hc)) - creator and maintainer of [AM](https://github.com/ivan-hc/AM) and [AppMan](https://github.com/ivan-hc/AppMan).
-- [Portable Linux Apps](https://portable-linux-apps.github.io) - the community maintaining the AppImage database and metadata ecosystem used by [Agouti AppImage Manager](https://github.com/PrimeNetwerx/Agouti-AppImage-Manager).
+- Ivan ([ivan-hc](https://github.com/ivan-hc)) - creator and maintainer of [AM](https://github.com/ivan-hc/AM) and [AppMan](https://github.com/ivan-hc/AppMan), used by the [Agouti AppImage Manager](https://github.com/PrimeNetwerx/Agouti-AppImage-Manager).
+- [Portable Linux Apps](https://portable-linux-apps.github.io) - the community maintaining the AppImage database and metadata ecosystem.
 - Built on years of refinement originally started as [PrimeNetwerx Linux](https://github.com/PrimeNetwerx/PrimeNetwerx-Linux) *(archived)*.
 
 
