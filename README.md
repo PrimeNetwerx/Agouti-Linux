@@ -1,6 +1,6 @@
 # Agouti Linux
 
-**Ultra-lightweight (<500MB), immutable live Linux desktop built for rescue, classroom labs, PXE netboot, and everyday portable use - runs live straight from USB or RAM.**
+**Ultra Lightweight, Lightning Fast, Portable & Immutable Under 500MB Linux desktop built for rescue, classroom labs, PXE netboot, and everyday portable use - runs live straight from USB or RAM.**
 
 ![Agouti Linux Logo](assets/agouti-linux.png)
 
