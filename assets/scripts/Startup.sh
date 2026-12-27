@@ -9,17 +9,25 @@
 # (at your option) any later version.
 # https://www.gnu.org/licenses/gpl-3.0.html
 
+# ------------------------------------------------------------------------------
+# CONFIGURATION & ENVIRONMENT
+# Defines remote URLs, local target paths, and shell environment variables.
+# ------------------------------------------------------------------------------
 LINUX_REPO_RAW="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Linux/main"
-SCRIPTS_BASE="$LINUX_REPO_RAW/assets/scripts"
 INSTALLERS_BASE="$LINUX_REPO_RAW/assets/installers"
 AGM_INSTALL_URL="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-AppImage-Manager/main/install.sh"
 AM_INSTALLER_URL="https://raw.githubusercontent.com/ivan-hc/AM/main/AM-INSTALLER"
 AGOUTI_DIR="/opt/agouti-scripts"
-target_dir="/home/guest/.local/share/applications"
+target_dir="$HOME/.local/share/applications"
 
-export AGOUTI_NO_AXEL=1
 export PATH="$HOME/.local/bin:$HOME/.local/share/appman/bin:$PATH"
 
+# ------------------------------------------------------------------------------
+# HELPER: fetch_file <url> <destination_path> <chmod_mode>
+# Downloads a file atomically to a temporary file in /tmp using normal wget.
+# Only replaces the destination file if the download succeeds and is non-empty,
+# preventing broken or partial files if the network drops mid-fetch.
+# ------------------------------------------------------------------------------
 fetch_file() {
   local url="$1"
   local dest="$2"
@@ -27,7 +35,7 @@ fetch_file() {
   local tmp_file
   tmp_file="$(mktemp /tmp/agouti_dl.XXXXXX)"
 
-  if [ -x /usr/bin/wget ] && /usr/bin/wget -q -O "$tmp_file" "$url" && [ -s "$tmp_file" ]; then
+  if wget -q -O "$tmp_file" "$url" && [ -s "$tmp_file" ]; then
     mkdir -p "$(dirname "$dest")"
     rm -f "$dest"
     mv -f "$tmp_file" "$dest"
@@ -37,14 +45,67 @@ fetch_file() {
   fi
 }
 
-# 1. Refresh /opt/agouti-scripts in place (no destructive wipe)
+# ------------------------------------------------------------------------------
+# HELPER: run_pty_input <input_string> <command...>
+# Runs an interactive CLI program inside a pseudo-terminal (PTY) using Python.
+# Waits until output goes idle for ~0.6s, then automatically sends <input_string>
+# (e.g., "2\n" for AM-INSTALLER local mode, or "\n" to accept appman's default
+# ~/Applications directory) so the setup finishes completely and unattended.
+# ------------------------------------------------------------------------------
+run_pty_input() {
+  local payload="$1"
+  shift
+  python3 - "$payload" "$@" <<'PY'
+import os, pty, select, subprocess, sys, time
+
+payload = sys.argv[1].encode()
+cmd = sys.argv[2:]
+master, slave = pty.openpty()
+proc = subprocess.Popen(
+    cmd,
+    stdin=slave,
+    stdout=slave,
+    stderr=slave,
+    start_new_session=True,
+    close_fds=True,
+)
+os.close(slave)
+
+sent = False
+last_out = time.monotonic()
+deadline = time.monotonic() + 120
+
+try:
+    while proc.poll() is None and time.monotonic() < deadline:
+        r, _, _ = select.select([master], [], [], 0.25)
+        now = time.monotonic()
+        if r:
+            try:
+                data = os.read(master, 4096)
+            except OSError:
+                break
+            if not data:
+                break
+            last_out = now
+        elif not sent and (now - last_out) >= 0.6:
+            os.write(master, payload)
+            sent = True
+finally:
+    os.close(master)
+
+raise SystemExit(proc.wait(timeout=15))
+PY
+}
+
+# ------------------------------------------------------------------------------
+# 1. DOWNLOAD AGOUTI LINUX INSTALLER SCRIPTS (BACKGROUND)
+# Fetches the repository installer scripts (chmod 755), and assets
+# into /opt/agouti-scripts without wiping existing unrelated files.
+# Its PID is saved in $pid_scripts so section 5 can wait for it specifically.
+# ------------------------------------------------------------------------------
 (
   mkdir -p "$AGOUTI_DIR"
 
-  # Repository root LICENSE
-  fetch_file "$LINUX_REPO_RAW/LICENSE" "$AGOUTI_DIR/LICENSE" 644
-
-  # Installer scripts and assets
   for f in \
     install-BrowserShortcuts.sh \
     install-Chromium.sh install-ibisOffice.sh ibisOffice.png \
@@ -58,45 +119,62 @@ fetch_file() {
     fetch_file "$INSTALLERS_BASE/$f" "$AGOUTI_DIR/$f" "$mode"
   done
 ) &
+pid_scripts=$!
 
-# 2. Patch Cinnamon Spices.py only if unpatched
+# ------------------------------------------------------------------------------
+# 2. PATCH CINNAMON SPICES.PY (BACKGROUND)
+# Prevents a crash in Cinnamon Settings when downloading themes/applets if the
+# remote server omits the Content-Length HTTP header (treats missing as 0).
+# Only runs sudo/sed if the unpatched line is still present.
+# ------------------------------------------------------------------------------
 (
   spices_file="/usr/share/cinnamon/cinnamon-settings/bin/Spices.py"
-  if grep -q "totalSize = int(response.headers.get('content-length'))" "$spices_file" 2>/dev/null; then
+  if [ -f "$spices_file" ] && grep -q "totalSize = int(response.headers.get('content-length'))" "$spices_file" 2>/dev/null; then
     echo "toor" | sudo -S sed -i \
       "s/totalSize = int(response.headers.get('content-length'))/totalSize = int(response.headers.get('content-length') or 0)/g" \
       "$spices_file"
   fi
 ) &
 
-# 3. Install appman via AM-INSTALLER + PTY auto-choice (option 2 = local)
+# ------------------------------------------------------------------------------
+# 3. INSTALL & INITIALIZE APPMAN (BACKGROUND)
+# Runs from $HOME to avoid creating stray directories in unexpected working paths.
+# First installs appman locally using Ivan's AM-INSTALLER with option "2".
+# Then invokes appman once with Enter ("\n") if ~/Applications doesn't exist yet,
+# locking in the default ~/Applications directory without user interaction.
+# ------------------------------------------------------------------------------
 (
-  if ! command -v appman >/dev/null 2>&1; then
-    {
-      curl -fsSL "$AM_INSTALLER_URL" -o /tmp/AM-INSTALLER &&
-      chmod +x /tmp/AM-INSTALLER &&
-      python3 -c 'import os,pty,select,subprocess,time; m,s=pty.openpty(); p=subprocess.Popen(["/tmp/AM-INSTALLER"],stdin=s,stdout=s,stderr=s,start_new_session=True,close_fds=True); os.close(s); b=b""; sent=False; end=time.monotonic()+120
-while p.poll() is None and time.monotonic()<end:
- r,_,_=select.select([m],[],[],0.25)
- if r:
-  d=os.read(m,4096)
-  if not d: break
-  b=(b+d)[-4096:].lower()
-  if not sent and (b"local installation" in b or b"system installation" in b): os.write(m,b"2\n"); sent=True
-os.close(m); raise SystemExit(p.wait(timeout=10))'
-      rm -f /tmp/AM-INSTALLER
-    } || rm -f /tmp/AM-INSTALLER
+  cd "$HOME" || exit 1
+  if [ ! -x "$HOME/.local/bin/appman" ]; then
+    wget -q -O ./AM-INSTALLER "$AM_INSTALLER_URL" &&
+      chmod a+x ./AM-INSTALLER &&
+      run_pty_input $'2\n' ./AM-INSTALLER
+    rm -f ./AM-INSTALLER
+  fi
+
+  if [ -x "$HOME/.local/bin/appman" ] && [ ! -d "$HOME/Applications" ]; then
+    run_pty_input $'\n' "$HOME/.local/bin/appman" || true
   fi
 ) &
 
-# 4. Install/update Agouti AppImage Manager via its one-line installer
+# ------------------------------------------------------------------------------
+# 4. INSTALL / UPDATE AGOUTI APPIMAGE MANAGER (BACKGROUND)
+# Pulls and executes the one-line installer for Agouti Manager (agm) from $HOME.
+# ------------------------------------------------------------------------------
 (
-  curl -fsSL "$AGM_INSTALL_URL" | sh
+  cd "$HOME" || exit 1
+  wget -q -O- "$AGM_INSTALL_URL" | sh
 ) &
 
-# 5. Safely refresh only the selected .desktop files
-mkdir -p "$target_dir"
+# ------------------------------------------------------------------------------
+# 5. DOWNLOAD .DESKTOP LAUNCHERS (WAIT FOR SCRIPTS FIRST)
+# Waits specifically for section 1 ($pid_scripts) to finish so every target
+# install-*.sh script already exists on disk before its .desktop file is added.
+# Other background jobs (sections 2, 3, 4) continue running in parallel.
+# ------------------------------------------------------------------------------
+wait "$pid_scripts"
 
+mkdir -p "$target_dir"
 desktop_files=(
   zen-browser.desktop
   ungoogled-chromium.desktop
@@ -111,35 +189,13 @@ for d in "${desktop_files[@]}"; do
   fetch_file "$INSTALLERS_BASE/$d" "$target_dir/$d" 644
 done
 
+# ------------------------------------------------------------------------------
+# 6. FINALIZE & NOTIFY
+# Waits for all remaining background jobs (Spices.py patch, appman, agm) to
+# complete, updates the local desktop menu database, and shows a notification.
+# ------------------------------------------------------------------------------
 wait
 
-# Rebuild desktop & icon caches after all background jobs settle (no shell restart)
 update-desktop-database "$target_dir" 2>/dev/null || true
-
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-  for icon_dir in "$HOME/.local/share/icons"/*; do
-    [ -f "$icon_dir/index.theme" ] && gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
-  done
-  for icon_dir in /usr/share/icons/*; do
-    [ -f "$icon_dir/index.theme" ] && echo "toor" | sudo -S gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
-  done
-fi
-
-rm -rf "$HOME/.cache/thumbnails/fail" "$HOME/.cache/thumbnails/normal" "$HOME/.cache/thumbnails/large" 2>/dev/null || true
-
-if command -v gsettings >/dev/null 2>&1; then
-  cur_theme="$(gsettings get org.cinnamon.desktop.interface icon-theme 2>/dev/null | tr -d "'")"
-  if [ -n "$cur_theme" ] && [ "$cur_theme" != "hicolor" ]; then
-    gsettings set org.cinnamon.desktop.interface icon-theme "hicolor" 2>/dev/null || true
-    sleep 0.4
-    gsettings set org.cinnamon.desktop.interface icon-theme "$cur_theme" 2>/dev/null || true
-  fi
-fi
-
-if [ -n "${DISPLAY:-}" ] && [ "${XDG_SESSION_TYPE:-}" != "wayland" ] && pgrep -x cinnamon >/dev/null 2>&1; then
-  gdbus call --session --dest org.Cinnamon --object-path /org/Cinnamon \
-    --method org.Cinnamon.Eval "Main.themeManager._loadTheme(); imports.gi.Gtk.IconTheme.get_default().rescan_if_needed();" \
-    >/dev/null 2>&1 || true
-fi
 
 notify-send -e "Startup Script Completed Successfully!"
