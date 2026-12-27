@@ -110,27 +110,36 @@ desktop_files=(
 for d in "${desktop_files[@]}"; do
   fetch_file "$INSTALLERS_BASE/$d" "$target_dir/$d" 644
 done
-update-desktop-database "$target_dir" 2>/dev/null || true
 
 wait
 
-if [ -n "${DISPLAY:-}" ] && [ "${XDG_SESSION_TYPE:-}" != "wayland" ] && pgrep -x cinnamon >/dev/null 2>&1; then
-  for _ in $(seq 1 10); do
-    gdbus call --session --dest org.Cinnamon --object-path /org/Cinnamon --method org.Cinnamon.Eval "true" >/dev/null 2>&1 && break
-    sleep 1
+# Rebuild desktop & icon caches after all background jobs settle (no shell restart)
+update-desktop-database "$target_dir" 2>/dev/null || true
+
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  for icon_dir in "$HOME/.local/share/icons"/*; do
+    [ -f "$icon_dir/index.theme" ] && gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
   done
-  sleep 3
+  for icon_dir in /usr/share/icons/*; do
+    [ -f "$icon_dir/index.theme" ] && echo "toor" | sudo -S gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
+  done
+fi
 
-  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-    for icon_dir in "$HOME/.local/share/icons"/*; do
-      [ -f "$icon_dir/index.theme" ] && gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
-    done
-    for icon_dir in /usr/share/icons/*; do
-      [ -f "$icon_dir/index.theme" ] && echo "toor" | sudo -S gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
-    done
+rm -rf "$HOME/.cache/thumbnails/fail" "$HOME/.cache/thumbnails/normal" "$HOME/.cache/thumbnails/large" 2>/dev/null || true
+
+if command -v gsettings >/dev/null 2>&1; then
+  cur_theme="$(gsettings get org.cinnamon.desktop.interface icon-theme 2>/dev/null | tr -d "'")"
+  if [ -n "$cur_theme" ] && [ "$cur_theme" != "hicolor" ]; then
+    gsettings set org.cinnamon.desktop.interface icon-theme "hicolor" 2>/dev/null || true
+    sleep 0.4
+    gsettings set org.cinnamon.desktop.interface icon-theme "$cur_theme" 2>/dev/null || true
   fi
+fi
 
-  nohup cinnamon --replace >/tmp/cinnamon-replace.log 2>&1 &
+if [ -n "${DISPLAY:-}" ] && [ "${XDG_SESSION_TYPE:-}" != "wayland" ] && pgrep -x cinnamon >/dev/null 2>&1; then
+  gdbus call --session --dest org.Cinnamon --object-path /org/Cinnamon \
+    --method org.Cinnamon.Eval "Main.themeManager._loadTheme(); imports.gi.Gtk.IconTheme.get_default().rescan_if_needed();" \
+    >/dev/null 2>&1 || true
 fi
 
 notify-send -e "Startup Script Completed Successfully!"
