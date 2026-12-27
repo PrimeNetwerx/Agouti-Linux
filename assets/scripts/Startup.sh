@@ -112,21 +112,25 @@ for d in "${desktop_files[@]}"; do
 done
 update-desktop-database "$target_dir" 2>/dev/null || true
 
-# Refresh user and system icon caches after .desktop updates
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-  for icon_dir in "$HOME/.local/share/icons"/*; do
-    [ -f "$icon_dir/index.theme" ] && gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
-  done
-  for icon_dir in /usr/share/icons/*; do
-    [ -f "$icon_dir/index.theme" ] && echo "toor" | sudo -S gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
-  done
-fi
-
 wait
 
-if [ "${XDG_SESSION_TYPE:-}" != "wayland" ] && pgrep -x cinnamon >/dev/null 2>&1; then
-  nohup cinnamon --replace >/dev/null 2>&1 &
-  sleep 2
+if [ -n "${DISPLAY:-}" ] && [ "${XDG_SESSION_TYPE:-}" != "wayland" ] && pgrep -x cinnamon >/dev/null 2>&1; then
+  for _ in $(seq 1 10); do
+    gdbus call --session --dest org.Cinnamon --object-path /org/Cinnamon --method org.Cinnamon.Eval "true" >/dev/null 2>&1 && break
+    sleep 1
+  done
+  sleep 3
+
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    for icon_dir in "$HOME/.local/share/icons"/*; do
+      [ -f "$icon_dir/index.theme" ] && gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
+    done
+    for icon_dir in /usr/share/icons/*; do
+      [ -f "$icon_dir/index.theme" ] && echo "toor" | sudo -S gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
+    done
+  fi
+
+  nohup cinnamon --replace >/tmp/cinnamon-replace.log 2>&1 &
 fi
 
 notify-send -e "Startup Script Completed Successfully!"
