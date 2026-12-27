@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=VeraCrypt  
+Exec=/opt/agouti-scripts/install-VeraCrypt.sh
+Comment=Create and mount VeraCrypt encrypted volumes
+Terminal=false
+Icon=veracrypt
+Type=Application
+Categories=System;
+PrefersNonDefaultGPU=false
+Name[en_US]=VeraCrypt

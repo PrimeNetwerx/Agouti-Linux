@@ -1,0 +1,18 @@
+[Desktop Entry]
+Categories=Network;WebBrowser;
+Comment[en_US]=Access the Internet
+Comment=Access the Internet
+Exec=/opt/agouti-scripts/install-Chromium.sh
+GenericName[en_US]=
+GenericName=
+Icon=chromium
+MimeType=
+Name[en_US]=Chromium Browser
+Name=Chromium Browser
+Path=
+StartupNotify=true
+Terminal=false
+TerminalOptions=
+Type=Application
+X-KDE-SubstituteUID=false
+X-KDE-Username=

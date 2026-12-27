@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=ibisOffice
+Exec=/home/guest/Applications/ibis-office/ibis-office
+Comment=Lightweight MS Office Compatible Document Editor
+Terminal=false
+Icon=/opt/primenetwerx-scripts/ibisOffice.png
+Type=Application
+Categories=Office;
+Name[en_US]=ibisOffice

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=OnlyOffice
+Exec=/opt/agouti-scripts/install-OnlyOffice.sh
+Comment=MS Office Compatible Document Editor
+Terminal=false
+Icon=onlyoffice
+Type=Application
+Categories=Office;
+Name[en_US]=OnlyOffice

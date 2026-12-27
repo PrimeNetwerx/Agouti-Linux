@@ -1,0 +1,19 @@
+[Desktop Entry]
+Categories=System;
+Comment[en_US]=Hypervisor for managing VMs
+Comment=Hypervisor for managing VMs
+Exec=/home/guest/.local/bin/virtualbox %U
+GenericName[en_US]=
+GenericName=
+Icon=virtualbox
+MimeType=
+Name[en_US]=Oracle VirtualBox
+Name=Oracle VirtualBox
+Path=
+StartupNotify=true
+Terminal=false
+TerminalOptions=
+Type=Application
+X-KDE-SubstituteUID=false
+X-KDE-Username=
+

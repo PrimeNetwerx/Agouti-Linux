@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Zen Browser
+Exec=/opt/agouti-scripts/install-Zen.sh
+Comment=Modern & Secure Web Browser
+Terminal=false
+Icon=ZenBrowser
+Type=Application
+Categories=Network;WebBrowser;
+Name[en_US]=Zen Browser

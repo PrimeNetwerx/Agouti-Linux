@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=PrimeNetwerx Browsers+
+Exec=/opt/agouti-scripts/install-BrowserShortcuts.sh
+Comment=Install Additional Browser App Shortcuts
+Terminal=false
+Icon=PrimeNetwerx
+Type=Application
+Categories=System

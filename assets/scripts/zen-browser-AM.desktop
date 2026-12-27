@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Zen Browser
+Exec=/home/guest/.local/bin/zen-browser
+Comment=Modern & Secure Web Browser
+Terminal=false
+Icon=ZenBrowser
+Type=Application
+Categories=Network;WebBrowser;
+Name[en_US]=Zen Browser
+

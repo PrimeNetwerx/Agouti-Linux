@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=LibreOffice
+Exec=/opt/agouti-scripts/install-LibreOffice.sh
+Comment=LibreOffice Document Suite
+Terminal=false
+Icon=libreoffice
+Type=Application
+Categories=Office;
+Name[en_US]=LibreOffice
+

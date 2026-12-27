@@ -1,0 +1,18 @@
+[Desktop Entry]
+Categories=Network;WebBrowser;
+Comment[en_US]=Access the Internet
+Comment=Access the Internet
+Exec=/home/guest/.local/bin/ungoogled-chromium --window-size=1200,770 https://primenetwerx.com/start
+GenericName[en_US]=
+GenericName=
+Icon=chromium
+MimeType=
+Name[en_US]=Chromium Browser
+Name=Chromium Browser
+Path=
+StartupNotify=true
+Terminal=false
+TerminalOptions=
+Type=Application
+X-KDE-SubstituteUID=false
+X-KDE-Username=

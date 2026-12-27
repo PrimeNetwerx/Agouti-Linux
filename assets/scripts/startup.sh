@@ -9,43 +9,57 @@
 # (at your option) any later version.
 # https://www.gnu.org/licenses/gpl-3.0.html
 
-export PATH="$HOME/.local/bin:$PATH"
-rm -rf "$HOME/.moonchild productions"
-rm -rf "$HOME/.zen"
-rm -rf "$HOME/.local/share/applications/AppImagePool.desktop"
-#rm -rf "$HOME/.local/share/applications/mimeinfo.cache"
 
-REPO_BASE="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Linux/main/assets/scripts"
-INSTALLERS_BASE="$REPO_BASE/installers"
+LINUX_REPO_RAW="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Linux/main"
+SCRIPTS_BASE="$LINUX_REPO_RAW/assets/scripts"
+INSTALLERS_BASE="$LINUX_REPO_RAW/assets/installers"
+AGM_RAW="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-AppImage-Manager/main"
+AGOUTI_DIR="/opt/agouti-scripts"
+target_dir="/home/guest/.local/share/applications"
 
-# 1. Clean /opt/primenetwerx-scripts completely and download all scripts/assets fresh
+fetch_file() {
+  local url="$1"
+  local dest="$2"
+  local mode="$3"
+  local tmp_file
+  tmp_file="$(mktemp /tmp/agouti_dl.XXXXXX)"
+
+  if wget -q -O "$tmp_file" "$url" && [ -s "$tmp_file" ]; then
+    mkdir -p "$(dirname "$dest")"
+    rm -f "$dest"
+    mv -f "$tmp_file" "$dest"
+    chmod "$mode" "$dest"
+  else
+    rm -f "$tmp_file"
+  fi
+}
+
+# 1. Clean /opt/agouti-scripts completely and download fresh files
 (
-  cd /opt/primenetwerx-scripts || exit 1
+  mkdir -p "$AGOUTI_DIR"
+  cd "$AGOUTI_DIR" || exit 1
   find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
-  # Top-level scripts / assets from assets/scripts
-  for f in \
-    LICENSE agm.py agm.png \
-    start-pxe.sh startup-script.sh update-scripts.sh
-  do
-    wget -q -O "/tmp/$f.part" "$REPO_BASE/$f" && \
-      [ -s "/tmp/$f.part" ] && mv -f "/tmp/$f.part" "/opt/primenetwerx-scripts/$f" || \
-      rm -f "/tmp/$f.part"
-  done
+  # Repository root LICENSE
+  fetch_file "$LINUX_REPO_RAW/LICENSE" "$AGOUTI_DIR/LICENSE" 644
 
-  # Installer scripts / assets from assets/scripts/installers
+  # Agouti AppImage Manager script and icon
+  fetch_file "$AGM_RAW/agm.py" "$AGOUTI_DIR/agm.py" 755
+  fetch_file "$AGM_RAW/assets/agm.png" "$AGOUTI_DIR/agm.png" 644
+
+  # Installer scripts and assets from assets/scripts/installers
   for f in \
     install-BrowserShortcuts.sh \
     install-Chromium.sh install-ibisOffice.sh ibisOffice.png \
     install-LibreOffice.sh install-OnlyOffice.sh install-VeraCrypt.sh \
     install-VirtualBox.sh install-Zen.sh
   do
-    wget -q -O "/tmp/$f.part" "$INSTALLERS_BASE/$f" && \
-      [ -s "/tmp/$f.part" ] && mv -f "/tmp/$f.part" "/opt/primenetwerx-scripts/$f" || \
-      rm -f "/tmp/$f.part"
+    mode="644"
+    case "$f" in
+      *.sh) mode="755" ;;
+    esac
+    fetch_file "$INSTALLERS_BASE/$f" "$AGOUTI_DIR/$f" "$mode"
   done
-
-  chmod 755 /opt/primenetwerx-scripts/* 2>/dev/null || true
 ) &
 
 # 2. Patch Cinnamon Spices.py only if unpatched
@@ -62,10 +76,12 @@ INSTALLERS_BASE="$REPO_BASE/installers"
 appman -s || true
 
 # 4. Safely refresh only the selected .desktop files
-target_dir="/home/guest/.local/share/applications"
 mkdir -p "$target_dir"
+
+# agouti-agm.desktop comes from Agouti-AppImage-Manager
+fetch_file "$AGM_RAW/assets/agouti-agm.desktop" "$target_dir/agouti-agm.desktop" 644
+
 desktop_files=(
-  agouti-agm.desktop
   zen-browser.desktop
   ungoogled-chromium.desktop
   libreoffice-startcenter.desktop
@@ -76,14 +92,7 @@ desktop_files=(
   BrowserShortcuts.desktop
 )
 for d in "${desktop_files[@]}"; do
-  tmp_file="/tmp/pw_desk_${d}.part"
-  if wget -q -O "$tmp_file" "$INSTALLERS_BASE/$d" && [ -s "$tmp_file" ]; then
-    rm -f "$target_dir/$d"
-    mv -f "$tmp_file" "$target_dir/$d"
-    chmod 644 "$target_dir/$d"
-  else
-    rm -f "$tmp_file"
-  fi
+  fetch_file "$INSTALLERS_BASE/$d" "$target_dir/$d" 644
 done
 update-desktop-database "$target_dir" 2>/dev/null || true
 

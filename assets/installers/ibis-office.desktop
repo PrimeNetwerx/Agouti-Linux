@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=isibOffice
+Exec=/opt/agouti-scripts/install-ibisOffice.sh
+Comment=Open and Edit Word, Excel and PowerPoint documents
+Terminal=false
+Icon=/opt/agouti-scripts/ibisOffice.png
+Type=Application
+Categories=Office;
+Name[en_US]=ibisOffice
