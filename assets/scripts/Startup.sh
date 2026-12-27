@@ -13,8 +13,12 @@ LINUX_REPO_RAW="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Linux/main
 SCRIPTS_BASE="$LINUX_REPO_RAW/assets/scripts"
 INSTALLERS_BASE="$LINUX_REPO_RAW/assets/installers"
 AGM_INSTALL_URL="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-AppImage-Manager/main/install.sh"
+AM_INSTALLER_URL="https://raw.githubusercontent.com/ivan-hc/AM/main/AM-INSTALLER"
 AGOUTI_DIR="/opt/agouti-scripts"
 target_dir="/home/guest/.local/share/applications"
+
+export AGOUTI_NO_AXEL=1
+export PATH="$HOME/.local/bin:$HOME/.local/share/appman/bin:$PATH"
 
 fetch_file() {
   local url="$1"
@@ -23,7 +27,7 @@ fetch_file() {
   local tmp_file
   tmp_file="$(mktemp /tmp/agouti_dl.XXXXXX)"
 
-  if wget -q -O "$tmp_file" "$url" && [ -s "$tmp_file" ]; then
+  if [ -x /usr/bin/wget ] && /usr/bin/wget -q -O "$tmp_file" "$url" && [ -s "$tmp_file" ]; then
     mkdir -p "$(dirname "$dest")"
     rm -f "$dest"
     mv -f "$tmp_file" "$dest"
@@ -65,12 +69,32 @@ fetch_file() {
   fi
 ) &
 
-# 3. Install/update Agouti AppImage Manager via its one-line installer
+# 3. Install appman via AM-INSTALLER + PTY auto-choice (option 2 = local)
+(
+  if ! command -v appman >/dev/null 2>&1; then
+    {
+      curl -fsSL "$AM_INSTALLER_URL" -o /tmp/AM-INSTALLER &&
+      chmod +x /tmp/AM-INSTALLER &&
+      python3 -c 'import os,pty,select,subprocess,time; m,s=pty.openpty(); p=subprocess.Popen(["/tmp/AM-INSTALLER"],stdin=s,stdout=s,stderr=s,start_new_session=True,close_fds=True); os.close(s); b=b""; sent=False; end=time.monotonic()+120
+while p.poll() is None and time.monotonic()<end:
+ r,_,_=select.select([m],[],[],0.25)
+ if r:
+  d=os.read(m,4096)
+  if not d: break
+  b=(b+d)[-4096:].lower()
+  if not sent and (b"local installation" in b or b"system installation" in b): os.write(m,b"2\n"); sent=True
+os.close(m); raise SystemExit(p.wait(timeout=10))'
+      rm -f /tmp/AM-INSTALLER
+    } || rm -f /tmp/AM-INSTALLER
+  fi
+) &
+
+# 4. Install/update Agouti AppImage Manager via its one-line installer
 (
   curl -fsSL "$AGM_INSTALL_URL" | sh
 ) &
 
-# 4. Safely refresh only the selected .desktop files
+# 5. Safely refresh only the selected .desktop files
 mkdir -p "$target_dir"
 
 desktop_files=(
@@ -87,6 +111,15 @@ for d in "${desktop_files[@]}"; do
   fetch_file "$INSTALLERS_BASE/$d" "$target_dir/$d" 644
 done
 update-desktop-database "$target_dir" 2>/dev/null || true
+
+# Refresh user and system icon caches after .desktop updates
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  for icon_dir in "$HOME/.local/share/icons"/* /usr/share/icons/*; do
+    if [ -f "$icon_dir/index.theme" ]; then
+      gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
+    fi
+  done
+fi
 
 wait
 notify-send -e "Startup Script Completed Successfully!"
