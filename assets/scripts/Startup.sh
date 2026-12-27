@@ -114,12 +114,19 @@ update-desktop-database "$target_dir" 2>/dev/null || true
 
 # Refresh user and system icon caches after .desktop updates
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-  for icon_dir in "$HOME/.local/share/icons"/* /usr/share/icons/*; do
-    if [ -f "$icon_dir/index.theme" ]; then
-      gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
-    fi
+  for icon_dir in "$HOME/.local/share/icons"/*; do
+    [ -f "$icon_dir/index.theme" ] && gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
+  done
+  for icon_dir in /usr/share/icons/*; do
+    [ -f "$icon_dir/index.theme" ] && echo "toor" | sudo -S gtk-update-icon-cache -q -t -f "$icon_dir" 2>/dev/null || true
   done
 fi
 
 wait
+
+if [ "${XDG_SESSION_TYPE:-}" != "wayland" ] && pgrep -x cinnamon >/dev/null 2>&1; then
+  nohup cinnamon --replace >/dev/null 2>&1 &
+  sleep 2
+fi
+
 notify-send -e "Startup Script Completed Successfully!"
