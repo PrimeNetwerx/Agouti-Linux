@@ -15,7 +15,6 @@
 # ------------------------------------------------------------------------------
 LINUX_REPO_RAW="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Linux/main"
 INSTALLERS_BASE="$LINUX_REPO_RAW/assets/installers"
-AGM_INSTALL_URL="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-AppImage-Manager/main/install.sh"
 AM_INSTALLER_URL="https://raw.githubusercontent.com/ivan-hc/AM/main/AM-INSTALLER"
 AGOUTI_DIR="/opt/agouti-scripts"
 target_dir="$HOME/.local/share/applications"
@@ -46,62 +45,10 @@ fetch_file() {
 }
 
 # ------------------------------------------------------------------------------
-# HELPER: run_pty_input <input_string> <command...>
-# Runs an interactive CLI program inside a pseudo-terminal (PTY) using Python.
-# Waits until output goes idle for ~0.6s, then automatically sends <input_string>
-# (e.g., "2\n" for AM-INSTALLER local mode, or "\n" to accept appman's default
-# ~/Applications directory) so the setup finishes completely and unattended.
-# ------------------------------------------------------------------------------
-run_pty_input() {
-  local payload="$1"
-  shift
-  python3 - "$payload" "$@" <<'PY'
-import os, pty, select, subprocess, sys, time
-
-payload = sys.argv[1].encode()
-cmd = sys.argv[2:]
-master, slave = pty.openpty()
-proc = subprocess.Popen(
-    cmd,
-    stdin=slave,
-    stdout=slave,
-    stderr=slave,
-    start_new_session=True,
-    close_fds=True,
-)
-os.close(slave)
-
-sent = False
-last_out = time.monotonic()
-deadline = time.monotonic() + 120
-
-try:
-    while proc.poll() is None and time.monotonic() < deadline:
-        r, _, _ = select.select([master], [], [], 0.25)
-        now = time.monotonic()
-        if r:
-            try:
-                data = os.read(master, 4096)
-            except OSError:
-                break
-            if not data:
-                break
-            last_out = now
-        elif not sent and (now - last_out) >= 0.6:
-            os.write(master, payload)
-            sent = True
-finally:
-    os.close(master)
-
-raise SystemExit(proc.wait(timeout=15))
-PY
-}
-
-# ------------------------------------------------------------------------------
 # 1. DOWNLOAD AGOUTI LINUX INSTALLER SCRIPTS (BACKGROUND)
-# Fetches the repository installer scripts (chmod 755), and assets
-# into /opt/agouti-scripts without wiping existing unrelated files.
-# Its PID is saved in $pid_scripts so section 5 can wait for it specifically.
+# Fetches the repository installer scripts (chmod 755) and assets into
+# /opt/agouti-scripts without wiping existing unrelated files.
+# Its PID is saved in $pid_scripts so section 4 can wait for it specifically.
 # ------------------------------------------------------------------------------
 (
   mkdir -p "$AGOUTI_DIR"
@@ -138,39 +85,29 @@ pid_scripts=$!
 
 # ------------------------------------------------------------------------------
 # 3. INSTALL & INITIALIZE APPMAN (BACKGROUND)
-# Runs from $HOME to avoid creating stray directories in unexpected working paths.
-# First installs appman locally using Ivan's AM-INSTALLER with option "2".
-# Then invokes appman once with Enter ("\n") if ~/Applications doesn't exist yet,
-# locking in the default ~/Applications directory without user interaction.
+# Downloads and runs AM-INSTALLER non-interactively using --install appman,
+# then writes ~/.config/appman/appman-config so appman skips its path prompt.
 # ------------------------------------------------------------------------------
 (
   cd "$HOME" || exit 1
   if [ ! -x "$HOME/.local/bin/appman" ]; then
     wget -q -O ./AM-INSTALLER "$AM_INSTALLER_URL" &&
       chmod a+x ./AM-INSTALLER &&
-      run_pty_input $'2\n' ./AM-INSTALLER
+      ./AM-INSTALLER --install appman
     rm -f ./AM-INSTALLER
   fi
 
-  if [ -x "$HOME/.local/bin/appman" ] && [ ! -d "$HOME/Applications" ]; then
-    run_pty_input $'\n' "$HOME/.local/bin/appman" || true
+  mkdir -p "$HOME/.config/appman" "$HOME/Applications"
+  if [ ! -s "$HOME/.config/appman/appman-config" ]; then
+    printf '%s\n' "$HOME/Applications" > "$HOME/.config/appman/appman-config"
   fi
 ) &
 
 # ------------------------------------------------------------------------------
-# 4. INSTALL / UPDATE AGOUTI APPIMAGE MANAGER (BACKGROUND)
-# Pulls and executes the one-line installer for Agouti Manager (agm) from $HOME.
-# ------------------------------------------------------------------------------
-(
-  cd "$HOME" || exit 1
-  wget -q -O- "$AGM_INSTALL_URL" | sh
-) &
-
-# ------------------------------------------------------------------------------
-# 5. DOWNLOAD .DESKTOP LAUNCHERS (WAIT FOR SCRIPTS FIRST)
+# 4. DOWNLOAD .DESKTOP LAUNCHERS (WAIT FOR SCRIPTS FIRST)
 # Waits specifically for section 1 ($pid_scripts) to finish so every target
 # install-*.sh script already exists on disk before its .desktop file is added.
-# Other background jobs (sections 2, 3, 4) continue running in parallel.
+# Other background jobs (sections 2 and 3) continue running in parallel.
 # ------------------------------------------------------------------------------
 wait "$pid_scripts"
 
@@ -190,9 +127,9 @@ for d in "${desktop_files[@]}"; do
 done
 
 # ------------------------------------------------------------------------------
-# 6. FINALIZE & NOTIFY
-# Waits for all remaining background jobs (Spices.py patch, appman, agm) to
-# complete, updates the local desktop menu database, and shows a notification.
+# 5. FINALIZE & NOTIFY
+# Waits for all remaining background jobs (Spices.py patch, appman) to complete,
+# updates the local desktop menu database, and shows a completion notification.
 # ------------------------------------------------------------------------------
 wait
 
