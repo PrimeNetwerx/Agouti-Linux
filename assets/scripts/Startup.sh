@@ -9,11 +9,10 @@
 # (at your option) any later version.
 # https://www.gnu.org/licenses/gpl-3.0.html
 
-
 LINUX_REPO_RAW="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-Linux/main"
 SCRIPTS_BASE="$LINUX_REPO_RAW/assets/scripts"
 INSTALLERS_BASE="$LINUX_REPO_RAW/assets/installers"
-AGM_RAW="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-AppImage-Manager/main"
+AGM_INSTALL_URL="https://raw.githubusercontent.com/PrimeNetwerx/Agouti-AppImage-Manager/main/install.sh"
 AGOUTI_DIR="/opt/agouti-scripts"
 target_dir="/home/guest/.local/share/applications"
 
@@ -34,20 +33,14 @@ fetch_file() {
   fi
 }
 
-# 1. Clean /opt/agouti-scripts completely and download fresh files
+# 1. Refresh /opt/agouti-scripts in place (no destructive wipe)
 (
   mkdir -p "$AGOUTI_DIR"
-  cd "$AGOUTI_DIR" || exit 1
-  find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
   # Repository root LICENSE
   fetch_file "$LINUX_REPO_RAW/LICENSE" "$AGOUTI_DIR/LICENSE" 644
 
-  # Agouti AppImage Manager script and icon
-  fetch_file "$AGM_RAW/agm.py" "$AGOUTI_DIR/agm.py" 755
-  fetch_file "$AGM_RAW/assets/agm.png" "$AGOUTI_DIR/agm.png" 644
-
-  # Installer scripts and assets from assets/scripts/installers
+  # Installer scripts and assets
   for f in \
     install-BrowserShortcuts.sh \
     install-Chromium.sh install-ibisOffice.sh ibisOffice.png \
@@ -72,14 +65,13 @@ fetch_file() {
   fi
 ) &
 
-# 3. Self-update AppMan before refreshing .desktop files
-appman -s || true
+# 3. Install/update Agouti AppImage Manager via its one-line installer
+(
+  curl -fsSL "$AGM_INSTALL_URL" | sh
+) &
 
 # 4. Safely refresh only the selected .desktop files
 mkdir -p "$target_dir"
-
-# agouti-agm.desktop comes from Agouti-AppImage-Manager
-fetch_file "$AGM_RAW/assets/agouti-agm.desktop" "$target_dir/agouti-agm.desktop" 644
 
 desktop_files=(
   zen-browser.desktop
