@@ -32,18 +32,17 @@ Built on a proven foundation refined across real-world IT rescue calls, universi
 
 ## What's Included
 - **Cinnamon Desktop Environment:** Clean, familiar, Windows-like layout that feels comfortable immediately.
-- **[Agouti AppImage Manager](https://github.com/PrimeNetwerx/Agouti-AppImage-Manager):** Lightweight Synaptic-style GUI for browsing, installing, and managing AppImages via AM and AppMan.
+- **[Agouti AppImage Manager](https://github.com/PrimeNetwerx/Agouti-AppImage-Manager):** Lightweight Synaptic-style GUI for installing and managing AppImages via AM and AppMan.
 - **System & Rescue Tools:** Clonezilla, GParted, VirtualBox, and VeraCrypt. (With additional filesystem support)
-- **Web & Productivity:** Ungoogled Chromium and Zen browser, additional fonts, and several office suites.
-- **Additional Add-Ons** (Available through the menu): Google Chrome, Firefox, MS Edge, Ladybird browser.
+- **Web & Productivity:** Ungoogled Chromium and Zen browser, and several office suites.
 - **Custom Start Page:** Clean landing page with quick links, date, and weather. (using DuckDuckGo for privacy)
 
 
 ## Boot Modes
-- **Standard Live (Immutable):** Booting from a non-POSIX filesystem (such as FAT32 or NTFS) or directly from an ISO (such as Ventoy) keeps every boot option immutable - your system always starts fresh.
+- **Standard Live (Immutable):** Booting from a non-POSIX filesystem (such as FAT32 or NTFS) or directly from an ISO (such as Ventoy) keeps every boot option immutable, so your system always starts fresh.
 - **Copy to RAM:** Loads the entire OS into memory so it runs at maximum speed and lets you unplug the USB drive once booted.
 - **Persistent Mode:** Available when installed on a POSIX-compatible filesystem (such as ext4) if you want changes, files, and installed apps to carry over between sessions.
-- **PXE Netboot Server:** Turns the running host (USB stays attached) into a local PXE server so other machines on the same network can netboot straight into their own Agouti Linux desktop.
+- **PXE Netboot Server:** Runs from RAM so you can eject the boot drive once booted, turning the host into a local PXE server so other machines on the same network can netboot straight into their own Agouti Linux desktop.
 
 
 ## Minimum Requirements
@@ -54,7 +53,7 @@ Built on a proven foundation refined across real-world IT rescue calls, universi
 
 
 ## Getting Started & Downloads
-Grab the latest ISO from the [Releases](https://github.com/PrimeNetwerx/Agouti-Linux/releases/latest) page (upcoming target release: **v26.12.26**).
+Grab the latest ISO from the [Releases](https://github.com/PrimeNetwerx/Agouti-Linux/releases/latest) page.
 *(You will need to turn off secure boot to boot the OS.)*
 
 ### Option 1: Direct USB Extract (With or Without Existing Files)
