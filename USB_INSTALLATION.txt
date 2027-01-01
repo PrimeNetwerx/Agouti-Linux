@@ -1,0 +1,89 @@
+================================================================================
+                        AGOUTI LINUX - USB INSTALLATION
+================================================================================
+
+1. RECOMMENDED: ISO WRITERS & VENTOY
+--------------------------------------------------------------------------------
+Suited for most users—and works cleanly on standard USB sticks as well as
+external USB drives.
+
+WARNING: Both direct ISO writers and initial Ventoy setup are destructive and
+will ERASE ALL EXISTING FILES on the target drive. Back up your data first.
+
+  * Direct ISO Writers (Rufus / BalenaEtcher):
+      Write the Agouti Linux ISO directly to a USB drive for a quick live
+      boot. Because the burned media is typically read-only, savefile
+      persistence works best when agouti_changes.dat is placed on a separate
+      writable drive or partition.
+
+  * Ventoy:
+      Install Ventoy onto a drive once, then copy the Agouti Linux ISO file
+      directly onto the data partition. exFAT is recommended for the Ventoy
+      data partition so you can store large ISOs, regular files, and
+      agouti_changes.dat without reformatting. Other formats are supported too,
+      including FAT32, NTFS, XFS, and ext4.
+
+
+2. PERSISTENCE OVERVIEW
+--------------------------------------------------------------------------------
+To keep your files and settings across reboots, choose the persistence method
+that fits your workflow:
+
+  * Savefile (agouti_changes.dat):
+      Works across nearly any writable filesystem and is Ventoy-compatible.
+      Run Savefile Creator to generate /agouti_changes.dat (1024, 2048, or 4090 MB),
+      then select Persistence (Savefile) at boot. Keep the size within available
+      free space.
+
+  * Directory (/changes):
+      Works on native Linux POSIX filesystems (such as ext4 or XFS). Stores
+      changes directly in a directory rather than a fixed-size file.
+
+
+3. POWER USERS: SINGLE-OS DRIVE INSTALL (INTERNAL & ENCLOSURES)
+--------------------------------------------------------------------------------
+More advanced than Sections 1 and 2. Use this path to install Agouti Linux
+directly onto an internal drive—or, if desired, a dedicated external USB
+enclosure—as the sole OS on that drive.
+
+You can set this up using either the built-in system installer or the manual
+steps below. Only the manual method works on NTFS; on supported layouts, the
+built-in installer can handle the setup automatically.
+
+Verified working layouts:
+  * MBR + FAT32 (BIOS/CSM & UEFI) -> Syslinux graphical menu
+  * GPT + FAT32 (UEFI only)       -> Syslinux graphical menu
+  * MBR + ext4  (BIOS/CSM only)   -> Syslinux graphical menu
+  * MBR + NTFS  (BIOS/CSM only)   -> Syslinux graphical menu (manual only)
+
+Manual steps:
+  1. Format the target partition using one of the supported layouts above.
+     (Note: Formatting erases all existing data on that partition.)
+  2. Extract the Agouti Linux ISO and copy these folders loose to the root of
+     the target partition:
+       - /boot/
+       - /porteus/
+       - /EFI/ (required for UEFI booting)
+  3. Open a terminal inside the /boot/ folder on the target drive and run:
+       cd /path/to/drive/boot
+       sudo sh Porteus-installer-for-Linux.com
+  4. Type "ok" when prompted and follow the on-screen instructions.
+
+NTFS Manual Note (MBR + BIOS/CSM Only):
+  Only the manual method works on NTFS. Copy the ISO files to the NTFS
+  partition as a standard user, then run sudo sh Porteus-installer-for-Linux.com
+  as root from /boot/.
+
+
+4. ADVANCED: WORKING MODES & LEGACY COMPATIBILITY
+--------------------------------------------------------------------------------
+Legacy BIOS/CSM offers the broadest direct-install support:
+
+  * MBR + FAT32 (BIOS/CSM & UEFI) -> Syslinux gfx, agouti_changes.dat
+  * GPT + FAT32 (UEFI only)       -> Syslinux gfx, agouti_changes.dat
+  * MBR + ext4  (BIOS/CSM only)   -> Syslinux gfx, changes=/porteus
+  * MBR + NTFS  (BIOS/CSM only)   -> Syslinux gfx (manual only), agouti_changes.dat
+  * MBR + exFAT (BIOS/CSM only)   -> LILO fallback, agouti_changes.dat
+  * GPT + exFAT (BIOS/CSM only)   -> LILO fallback, agouti_changes.dat
+  * MBR + XFS   (BIOS/CSM only)   -> LILO fallback (MBR), changes=/porteus
+================================================================================
